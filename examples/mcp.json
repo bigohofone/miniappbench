@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+      "ms-playwright": {
+          "command": "npx",
+          "args": [
+            "@playwright/mcp@latest"
+          ],
+          "env": {
+            "PLAYWRIGHT_TIMEOUT": "120000"
+          },
+          "tool_timeout": 150.0
+      }
+  }
+}
