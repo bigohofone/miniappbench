@@ -3,7 +3,7 @@
       "ms-playwright": {
           "command": "npx",
           "args": [
-            "@playwright/mcp@latest"
+            "@playwright/mcp@0.0.51"
           ],
           "env": {
             "PLAYWRIGHT_TIMEOUT": "120000"

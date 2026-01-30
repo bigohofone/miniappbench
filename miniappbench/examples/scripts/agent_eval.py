@@ -16,8 +16,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Optional
-from dotenv import load_dotenv
-from aworld.utils.usage_tracker import set_context, get_and_reset
+from aworld.utils.usage_tracker import set_context
 
 try:
     from aworld.config.conf import AgentConfig, TaskConfig
@@ -51,11 +50,7 @@ def setup_logging(log_file: Optional[str] = None):
 
 
 def read_query_from_csv(csv_file: Path, index: int) -> str:
-    """
-    Read query from CSV file by index.
-    Index starts from 1 (first query corresponds to index 1).
-    Automatically skips header row if first row is "query" or "Query".
-    """
+    """Read query from CSV file by index (1-indexed)."""
     if not csv_file.exists():
         raise FileNotFoundError(f"CSV file does not exist: {csv_file}")
     
@@ -90,12 +85,10 @@ def read_code_from_output(output_file: Path) -> str:
     
     if output_file.is_dir():
         logging.error(f"Output path is a directory, not a file: {output_file}")
-        logging.error("Please ensure --output-file points to a file, not a directory")
         return ""
     
     try:
         content = output_file.read_text(encoding='utf-8')
-        logging.info(f"Successfully read output file, size: {len(content)} characters")
         
         html_code = ""
         js_code = ""
@@ -111,7 +104,6 @@ def read_code_from_output(output_file: Path) -> str:
             html_match = re.search(pattern, content, re.DOTALL | re.IGNORECASE)
             if html_match:
                 html_code = html_match.group(1).strip()
-                logging.info(f"Successfully extracted HTML code, length: {len(html_code)} characters")
                 break
         
         js_patterns = [
@@ -125,25 +117,20 @@ def read_code_from_output(output_file: Path) -> str:
             js_match = re.search(pattern, content, re.DOTALL | re.IGNORECASE)
             if js_match:
                 js_code = js_match.group(1).strip()
-                logging.info(f"Successfully extracted JS/TSX code, length: {len(js_code)} characters")
                 break
         
         if not html_code and not js_code:
-            logging.warning("No matching code blocks found, attempting to extract all code blocks...")
             all_code_blocks = re.findall(r'```(?:html|tsx|javascript|js)?\s*\n(.*?)```', content, re.DOTALL)
-            if all_code_blocks:
-                for block in all_code_blocks:
-                    block = block.strip()
-                    if not block:
-                        continue
-                    if re.search(r'<html|<head|<body|<div|<button|<input', block, re.IGNORECASE):
-                        if not html_code:
-                            html_code = block
-                            logging.info(f"Extracted HTML code via generic matching, length: {len(html_code)} characters")
-                    elif re.search(r'(?:function|const|let|var|class|export|import|addEventListener|querySelector)', block, re.IGNORECASE):
-                        if not js_code:
-                            js_code = block
-                            logging.info(f"Extracted JS code via generic matching, length: {len(js_code)} characters")
+            for block in all_code_blocks:
+                block = block.strip()
+                if not block:
+                    continue
+                if re.search(r'<html|<head|<body|<div|<button|<input', block, re.IGNORECASE):
+                    if not html_code:
+                        html_code = block
+                elif re.search(r'(?:function|const|let|var|class|export|import|addEventListener|querySelector)', block, re.IGNORECASE):
+                    if not js_code:
+                        js_code = block
         
         if html_code or js_code:
             result = f"""The HTML and JS code provided to you:
@@ -153,11 +140,9 @@ def read_code_from_output(output_file: Path) -> str:
 ======= app.js / App.tsx =======
 {js_code if js_code else "(JS code not found)"}
 """
-            logging.info(f"Code snippet extraction successful, total length: {len(result)} characters")
             return result
         else:
             logging.warning("Failed to extract any code snippets from output file")
-            logging.debug(f"First 500 characters of file content: {content[:500]}")
             return ""
     except Exception as e:
         logging.error(f"Failed to read code file: {e}")
@@ -359,8 +344,6 @@ Example:
 """ if rubric else ""
 
     if code_only:
-        if not code_snippet:
-            logging.warning("Code snippet not provided in code-only mode, evaluation may not proceed normally")
         question = f"""
 # Input Data
 
@@ -388,14 +371,8 @@ Example:
         llm_api_key=os.getenv("LLM_API_KEY", "your_openai_api_key"), 
         llm_base_url=os.getenv("LLM_BASE_URL", "your_openai_base_url"),
     )
-
-    logging.info(f"Question Final: {question}")
     
     mcp_servers = [] if code_only else ["ms-playwright"]
-    if code_only:
-        logging.info("Code-only mode: Playwright MCP server disabled, analyzing based on code only")
-    else:
-        logging.info(f"Using Playwright MCP server: {mcp_servers}")
     
     super_agent = Agent(
         conf=agent_config,
@@ -448,17 +425,10 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Usage examples:
-  # Directly specify query and URL
-  python eval1.py --query "user query" --url http://localhost:3000
-  
-  # Read query from CSV
-  python eval1.py --csv queries.csv --index 2 --url http://localhost:3000
-  
-  # Include code analysis
-  python eval1.py --output-file queries_example_2_output.txt --query "user query" --url http://localhost:3000 --enable-code
-  
-  # Evaluate based on code only (without URL)
-  python eval1.py --output-file queries_example_2_output.txt --query "user query" --code-only
+  python -m examples.scripts.agent_eval --query "user query" --url http://localhost:3000
+  python -m examples.scripts.agent_eval --csv queries.csv --index 2 --url http://localhost:3000
+  python -m examples.scripts.agent_eval --output-file output.txt --query "user query" --url http://localhost:3000 --enable-code
+  python -m examples.scripts.agent_eval --output-file output.txt --query "user query" --code-only
         """
     )
     parser.add_argument(
@@ -513,10 +483,14 @@ Usage examples:
     
     if not AWORLD_AVAILABLE:
         print("Error: aworld module not installed, cannot run evaluation", file=sys.stderr)
-        print("Please install aworld module: pip install aworld", file=sys.stderr)
         sys.exit(1)
     
-    load_dotenv()
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+    
     setup_logging(args.log_file)
 
     dataset = os.getenv("TIME_TOKEN_DATASET")
@@ -560,23 +534,6 @@ Usage examples:
         else:
             if args.code_only:
                 parser.error("--code-only mode must provide --output-file")
-            else:
-                logging.warning("--enable-code specified but --output-file not provided, code analysis will not be used")
-    
-    logging.info(f"Starting evaluation:")
-    logging.info(f"  User query: {user_query}")
-    if args.url:
-        logging.info(f"  Target URL: {args.url}")
-    else:
-        logging.info(f"  Target URL: None (code-only mode)")
-    logging.info(f"  Code analysis: {'Enabled' if code_snippet else 'Disabled'}")
-    if code_snippet:
-        logging.info(f"  Code snippet length: {len(code_snippet)} characters")
-    elif args.code_only:
-        logging.error("  Warning: No code snippet extracted in code-only mode!")
-    logging.info(f"  Mode: {'code-only' if args.code_only else os.getenv('EVAL_MODE', 'react')}")
-    if args.rubric:
-        logging.info("  Rubric: Provided")
     
     try:
         result = run_evaluation(

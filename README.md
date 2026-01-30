@@ -84,10 +84,25 @@ Our experiments on state-of-the-art LLMs (including GPT-4o, Claude 3.5, Gemini 1
 
 ```text
 MiniAppBench/
-├── data/                   # 500 tasks and metadata
-├── miniappbench/           # MiniAppEval core logic
-├── results/                # Baseline scores for various LLMs
-└── requirements.txt
+├── data/                           # 500 tasks and metadata
+│   └── query.json                 # Benchmark queries with levels and references
+├── miniappbench/                   # MiniAppEval core logic
+│   ├── aworld/                     # Agent framework and evaluation engine
+│   └── examples/                   # Pipeline scripts and utilities
+│       ├── pipeline.py             # Main pipeline: Generate -> Compile -> Evaluate
+│       ├── run_pipeline.sh         # Quick start script
+│       ├── scripts/                 # Core pipeline scripts
+│       │   ├── generate_project.py # Code generation
+│       │   ├── build_from_ai_output.py  # React project compilation
+│       │   ├── extract_html_js.py  # HTML compilation
+│       │   └── agent_eval.py       # Evaluation execution
+│       └── README.md               # Pipeline usage guide
+├── generated_miniapps/             # Generated artifacts and results
+│   ├── output/                     # Compiled projects (React/HTML)
+│   ├── raw_web/                    # Raw LLM outputs
+│   └── logs/                       # Token usage logs
+├── requirements.txt                # Python dependencies
+└── README.md                       # This file
 ```
 
 ---
