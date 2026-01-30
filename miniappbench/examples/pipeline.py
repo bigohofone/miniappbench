@@ -47,7 +47,8 @@ try:
     
     gen_proj_path = BASE_DIR / "miniappbench" / "examples" / "scripts" / "generate_project.py"
     if not gen_proj_path.exists():
-        raise ImportError(f"generate_project.py not found at {gen_proj_path}")
+        rel_path = gen_proj_path.relative_to(BASE_DIR) if gen_proj_path.is_relative_to(BASE_DIR) else gen_proj_path
+        raise ImportError(f"generate_project.py not found at {rel_path}")
     spec = importlib.util.spec_from_file_location("generate_project", gen_proj_path)
     gen_proj = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gen_proj)
@@ -58,7 +59,8 @@ try:
     
     build_path = BASE_DIR / "miniappbench" / "examples" / "scripts" / "build_from_ai_output.py"
     if not build_path.exists():
-        raise ImportError(f"build_from_ai_output.py not found at {build_path}")
+        rel_path = build_path.relative_to(BASE_DIR) if build_path.is_relative_to(BASE_DIR) else build_path
+        raise ImportError(f"build_from_ai_output.py not found at {rel_path}")
     spec = importlib.util.spec_from_file_location("build_from_ai_output", build_path)
     build_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build_mod)
@@ -67,7 +69,8 @@ try:
     
     extract_html_path = BASE_DIR / "miniappbench" / "examples" / "scripts" / "extract_html_js.py"
     if not extract_html_path.exists():
-        raise ImportError(f"extract_html_js.py not found at {extract_html_path}")
+        rel_path = extract_html_path.relative_to(BASE_DIR) if extract_html_path.is_relative_to(BASE_DIR) else extract_html_path
+        raise ImportError(f"extract_html_js.py not found at {rel_path}")
     spec = importlib.util.spec_from_file_location("extract_html_js", extract_html_path)
     extract_html_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(extract_html_mod)
@@ -75,7 +78,8 @@ try:
     
     agent_eval_path = BASE_DIR / "miniappbench" / "examples" / "scripts" / "agent_eval.py"
     if not agent_eval_path.exists():
-        raise ImportError(f"agent_eval.py not found at {agent_eval_path}")
+        rel_path = agent_eval_path.relative_to(BASE_DIR) if agent_eval_path.is_relative_to(BASE_DIR) else agent_eval_path
+        raise ImportError(f"agent_eval.py not found at {rel_path}")
     spec = importlib.util.spec_from_file_location("agent_eval", agent_eval_path)
     agent_eval_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(agent_eval_mod)
