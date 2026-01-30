@@ -1,4 +1,6 @@
-# MiniAppBench: valuating the Shift from Text to Interactive HTML Responses in LLM-Powered Assistants
+
+
+# MiniAppBench: Evaluating the Shift from Text to Interactive HTML Responses in LLM-Powered Assistants
 
 
 > **Human-AI interaction is evolving from static text responses to dynamic, interactive applications.** 
@@ -47,14 +49,14 @@ python evaluate.py --model_output path/to/index.html --task_id 001
 
 ## 🛠 Methodology: MiniAppEval
 
-Unlike benchmarks with a single "ground truth," **MiniAppEval** addresses the open-ended nature of interactive applications through an **Agentic Framework**:
+Unlike benchmarks with a single "ground truth," **MiniAppEval** addresses the open-ended nature of interactive applications through an **Agentic Framework** that processes **four core inputs**: (i) the **user query $q_i$**, (ii) a structured **evaluation reference $r_i$**, (iii) the **generated source code**, and (iv) a **live, interactable MiniApp instance**.
 
-1.  **Exploration:** An LLM-based agent interacts with the generated MiniApp in a headless browser (clicking, dragging, typing).
-2.  **Observation:** The system captures screenshots, DOM states, and console logs.
-3.  **Grading:**
-    *   **Intention Alignment:** Does it follow the user query?
-    *   **Static Quality:** Is the UI layout professional and free of visual bugs?
-    *   **Dynamic Logic:** Does the interaction logic (e.g., game physics, tool calculation) adhere to real-world principles?
+1.  **Exploration:** An LLM-based agent interacts with the live MiniApp in a browser (clicking, dragging, typing).
+2.  **Observation:** The system captures a comprehensive **interaction trajectory**, recording DOM states, console logs, and the underlying source code, providing the raw evidence required for deep analysis.
+3.  **Grading:** The agent scores the MiniApp based on the collected evidence. The evaluation reference $r_i$ informs the inspection strategy but does not serve as a rigid oracle.
+    *   **Intention Alignment:** Verifies if the MiniApp fulfills the high-level user goal (e.g., representing core dynamics like energy conservation in a physics simulation).
+    *   **Static Quality:** Evaluates structural and syntactic correctness without execution, verifying the presence of required elements, code organization, and adherence to accessibility standards.
+    *   **Dynamic Logic:** Assesses runtime behavior through trajectories, focusing on **Sequential Logic** (consistent state transitions and interaction flow) and **Robustness** (graceful handling of edge cases and adversarial inputs).
 
 ---
 
@@ -62,18 +64,18 @@ Unlike benchmarks with a single "ground truth," **MiniAppEval** addresses the op
 
 | Domain | Tasks | Description |
 | :--- | :--- | :--- |
-| **Science** | 187 | Interactive simulators for physics, chemistry, biology, and math calculators. |
-| **Games** | 121 | Physics-based puzzles, strategy board games, and arcade-style interactions. |
-| **Tools** | 57 | Productivity dashboards, unit converters, and functional management utilities. |
-| **Visualization** | 56 | Dynamic data charts, interactive maps, and creative generative art patterns. |
-| **Humanities** | 47 | Linguistic analysis tools, historical timelines, and psychological assessments. |
-| **Lifestyle** | 32 | Health trackers, recipe assistants, and personalized schedule planners. |
+| **Science** | 187 | Simulators and virtual laboratories for chemistry, biology, physics, and geometry. |
+| **Games** | 121 | Logic puzzles, projectile motion games, systemic simulations, and casual/card games. |
+| **Tools** | 57 | Practical utilities including schedulers, creative editors, and computational tools. |
+| **Visualization** | 56 | SVG-based graphics, statistical charts, and interactive generative art. |
+| **Humanities** | 47 | Interactive platforms for skill acquisition, concept deconstruction, and cultural study. |
+| **Lifestyle** | 32 | Health and wellness trackers, interactive toys, and roleplay-based applications. |
 
 ---
 
 ## 📈 Experimental Results
 
-Our experiments on state-of-the-art LLMs (including GPT-4o, Claude 3.5, Gemini 1.5, and Qwen3) reveal that:
+Our experiments on state-of-the-art LLMs (including GPT 5.2, Claude 4.5, Gemini 3, and Qwen3) reveal that:
 *   Most models excel at static rendering but struggle with **complex interaction logic**.
 *   **Thinking models** generally outperform instruction-tuned generalists in the Dynamic dimension.
 *   **MiniAppEval** demonstrates a **high alignment with human judgment** (Pearson $r > 0.85$).
