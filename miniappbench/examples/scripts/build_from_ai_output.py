@@ -239,18 +239,16 @@ def extract_project_info(text: str) -> Optional[str]:
     for i, line in enumerate(lines):
         stripped = line.strip()
         
-        # Check if entering project introduction section (support both English and Chinese)
-        if (stripped == '## Project Introduction' or stripped.startswith('## Project Introduction') or
-            stripped == '## 项目简介' or stripped.startswith('## 项目简介')):
+        # Check if entering project introduction section
+        if (stripped == '## Project Introduction' or stripped.startswith('## Project Introduction')):
             in_info_section = True
             found_intro = True
             start_index = i
             info_lines.append(line)
             continue
         
-        # Check if entering operation guide section (support both English and Chinese)
-        if (stripped == '## Operation Guide' or stripped.startswith('## Operation Guide') or
-            stripped == '## 操作指南' or stripped.startswith('## 操作指南')):
+        # Check if entering operation guide section
+        if (stripped == '## Operation Guide' or stripped.startswith('## Operation Guide')):
             if not in_info_section:
                 # If haven't started collecting, start now
                 in_info_section = True
@@ -273,8 +271,7 @@ def extract_project_info(text: str) -> Optional[str]:
             
             # If encounter other level-2 headings (but not project introduction or operation guide), also stop
             if (stripped.startswith('##') and 
-                not (stripped.startswith('## Project Introduction') or stripped.startswith('## Operation Guide') or
-                     stripped.startswith('## 项目简介') or stripped.startswith('## 操作指南'))):
+                not (stripped.startswith('## Project Introduction') or stripped.startswith('## Operation Guide'))):
                 # Might be other section, stop collecting
                 break
             
