@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Complete pipeline script: Generate code -> Compile -> Evaluate
 

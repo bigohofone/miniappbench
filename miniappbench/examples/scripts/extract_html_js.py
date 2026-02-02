@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Extract pure HTML(+JS) pages from LLM long outputs, generating files that can be
 directly rendered in browsers or eval-platform.

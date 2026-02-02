@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Extract file names and code blocks from LLM descriptions/outputs, generating
 corresponding project files.

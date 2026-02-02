@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Extract all unique classes from JSON file and generate a report.
 """

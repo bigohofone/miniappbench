@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Read requirements from Query file (supports CSV or JSON with rubric), combine with
 system prompt to form complete prompt, call API to generate React + TypeScript +
