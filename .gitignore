@@ -117,3 +117,16 @@ data/workspaces/
 *.pdf
 *.html
 *.wav
+
+# Node.js / JavaScript
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+yarn.lock
+.pnpm-debug.log*
+
+# Generated miniapps output (build artifacts)
+generated_miniapps/output/
+generated_miniapps/raw_web/

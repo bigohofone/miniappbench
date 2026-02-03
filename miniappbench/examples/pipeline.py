@@ -39,7 +39,9 @@ except ImportError:
     pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+MINIAPPBENCH_DIR = BASE_DIR / "miniappbench"
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(MINIAPPBENCH_DIR))
 
 try:
     import importlib.util
@@ -97,9 +99,10 @@ try:
     from aworld.core.task import Task
     from aworld.runner import Runners
     AWORLD_AVAILABLE = True
-except ImportError:
+except ImportError as e:
     AWORLD_AVAILABLE = False
     print("Warning: aworld module not available, evaluation will be unavailable", file=sys.stderr)
+    print(f"  Import error: {e}", file=sys.stderr)
 
 DEFAULT_QUERY_FILE = BASE_DIR / "data" / "query.json"
 DEFAULT_OUTPUT_DIR = BASE_DIR / "generated_miniapps" / "output"

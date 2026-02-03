@@ -205,11 +205,14 @@ class ToolsManager(Factory):
         res = super(ToolsManager, self).register(name, desc, **kwargs)
         asyn = kwargs.pop("asyn", False)
         prefix = "async_" if asyn else ""
-        conf_file_name = conf_file_name if conf_file_name else f"{name}_tool.yaml"
-        conf = load_config(conf_file_name, kwargs.get("dir"))
-        if not conf:
-            logger.warning(f"can not load conf from {conf_file_name}")
-            # use general tool config
+        # Load config file only if explicitly provided, otherwise use default config
+        if conf_file_name:
+            conf = load_config(conf_file_name, kwargs.get("dir"))
+            if not conf:
+                logger.debug(f"Config file {conf_file_name} not found, using default config")
+                conf = ToolConfig().model_dump()
+        else:
+            # No config file specified, use default config directly
             conf = ToolConfig().model_dump()
         name = prefix + name
         self._tool_with_action[name] = supported_action
