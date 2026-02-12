@@ -39,10 +39,11 @@ playwright install chromium
 The benchmark tasks are located in `data/tasks.json`. Each task includes a user query and specific principles for interaction.
 
 ### 3. Run Evaluation
-To evaluate a generated `index.html` file:
+To evaluate a task from the benchmark:
 
 ```bash
-python evaluate.py --model_output path/to/index.html --task_id 001
+cd miniappbench
+python -m examples.pipeline --query-file data/query.json --index 0
 ```
 
 ---
