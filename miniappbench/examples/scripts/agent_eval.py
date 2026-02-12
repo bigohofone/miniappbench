@@ -364,11 +364,20 @@ Example:
 {rubric_in_question}
 """
 
+    # Support EVAL_* prefix for evaluation stage, fallback to LLM_*
+    # Get timeout and max_retries from environment variables
+    timeout = int(os.getenv("EVAL_LLM_TIMEOUT", os.getenv("LLM_TIMEOUT", "180")))
+    max_retries = int(os.getenv("EVAL_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "0")))
+    
     agent_config = AgentConfig(
         llm_provider="openai",
-        llm_model_name=os.getenv("LLM_MODEL_NAME", "gemini3-pro-preview"),
-        llm_api_key=os.getenv("LLM_API_KEY", "your_openai_api_key"), 
-        llm_base_url=os.getenv("LLM_BASE_URL", "your_openai_base_url"),
+        llm_model_name=os.getenv("EVAL_LLM_MODEL_NAME", os.getenv("LLM_MODEL_NAME", "gemini3-pro-preview")),
+        llm_api_key=os.getenv("EVAL_LLM_API_KEY", os.getenv("LLM_API_KEY", "your_openai_api_key")), 
+        llm_base_url=os.getenv("EVAL_LLM_BASE_URL", os.getenv("LLM_BASE_URL", "your_openai_base_url")),
+        ext={
+            "timeout": timeout,
+            "max_retries": max_retries
+        }
     )
     
     mcp_servers = [] if code_only else ["ms-playwright"]

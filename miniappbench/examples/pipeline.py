@@ -13,6 +13,7 @@ sandbox with fixed runtime conditions and strict isolation, evaluating each arti
 """
 
 import argparse
+import concurrent.futures
 import json
 import logging
 import os
@@ -23,7 +24,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 
 try:
     from dotenv import load_dotenv
@@ -537,6 +538,113 @@ def parse_batch_indices(batch_str: str, max_index: int) -> List[int]:
     return sorted([i for i in indices if 0 <= i <= max_index])
 
 
+def _process_one_index(
+    *,
+    current_index: int,
+    position: int,
+    total: int,
+    query_file: Path,
+    model: str,
+    max_tokens: Optional[int],
+    html_mode: bool,
+    output_dir: Path,
+    raw_web_dir: Path,
+    skip_generate: bool,
+    skip_compile: bool,
+    skip_eval: bool,
+    code_only: bool,
+    enable_code: bool,
+    log_file_template: Optional[Path],
+    port_base: int,
+) -> Tuple[int, Optional[Dict[str, Any]]]:
+    """
+    Process a single query index end-to-end.
+    Returns (current_index, eval_result_or_none).
+    """
+    print(f"\n{'#'*60}")
+    print(f"# Processing index {current_index} ({position+1}/{total})")
+    print(f"{'#'*60}")
+
+    # Prepare paths
+    query_file_stem = query_file.stem
+    raw_output_file = raw_web_dir / f"{query_file_stem}_{current_index}_output.txt"
+
+    if html_mode:
+        project_dir = output_dir / f"html_{current_index}"
+    else:
+        project_dir = output_dir / f"react_{current_index}"
+
+    log_file = None
+    if log_file_template:
+        log_file = log_file_template.parent / f"{log_file_template.stem}_{current_index}.log"
+
+    # Step 1: generate
+    if not skip_generate:
+        success = step_generate_code(
+            query_file=query_file,
+            index=current_index,
+            model=model,
+            max_tokens=max_tokens,
+            html_mode=html_mode,
+            output_file=raw_output_file,
+            log_file=log_file,
+        )
+        if not success:
+            print(f"✗ Skipping index {current_index} due to generation failure")
+            return current_index, None
+    elif not raw_output_file.exists():
+        print(f"✗ Raw output file not found: {raw_output_file}", file=sys.stderr)
+        return current_index, None
+
+    # Step 2: compile
+    if not skip_compile:
+        compiled_dir = step_compile(
+            input_file=raw_output_file,
+            output_dir=project_dir,
+            html_mode=html_mode,
+            log_file=log_file,
+        )
+        if not compiled_dir:
+            print(f"✗ Skipping index {current_index} due to compilation failure")
+            return current_index, None
+    elif not project_dir.exists():
+        print(f"✗ Project directory not found: {project_dir}", file=sys.stderr)
+        return current_index, None
+
+    # Step 3: evaluate
+    result = None
+    if not skip_eval:
+        rubric = None
+        try:
+            data = json.loads(query_file.read_text(encoding="utf-8"))
+            if isinstance(data, list) and len(data) > current_index:
+                rubric = data[current_index].get("rubric", "")
+        except Exception:
+            pass
+
+        # IMPORTANT: avoid port conflicts in parallel mode by offsetting per position
+        port = port_base + position
+
+        result = step_evaluate(
+            query_file=query_file,
+            index=current_index,
+            project_dir=project_dir,
+            output_file=raw_output_file,
+            html_mode=html_mode,
+            code_only=code_only,
+            enable_code=enable_code,
+            rubric=rubric,
+            log_file=log_file,
+            port=port,
+        )
+
+        if result:
+            result["index"] = current_index
+
+    print(f"\n✓ Index {current_index} completed")
+    return current_index, result
+
+
 def main():
     parser = argparse.ArgumentParser(
         description='Complete pipeline: Generate -> Compile -> Evaluate',
@@ -557,6 +665,9 @@ Examples:
 
   # Skip evaluation
   python -m examples.pipeline --query-file data/query.json --index 0 --skip-eval
+
+  # Parallel batch processing
+  python -m examples.pipeline --query-file data/query.json --batch "0-5" --parallel --concurrency 5
         """
     )
     
@@ -648,6 +759,17 @@ Examples:
         default=3000,
         help='Port for React dev server (default: 3000, only used for React projects)'
     )
+    parser.add_argument(
+        '--parallel',
+        action='store_true',
+        help='Enable parallel processing for batch indices (uses multiple processes)'
+    )
+    parser.add_argument(
+        '--concurrency',
+        type=int,
+        default=1,
+        help='Max parallel workers when --parallel is enabled (default: 1)'
+    )
     
     args = parser.parse_args()
     
@@ -674,83 +796,65 @@ Examples:
     
     all_results = []
     start_time = time.time()
-    
-    for idx, current_index in enumerate(indices):
-        print(f"\n{'#'*60}")
-        print(f"# Processing index {current_index} ({idx+1}/{len(indices)})")
-        print(f"{'#'*60}")
-        
-        # Prepare paths
-        query_file_stem = args.query_file.stem
-        raw_output_file = args.raw_web_dir / f"{query_file_stem}_{current_index}_output.txt"
-        
-        if args.html:
-            project_dir = args.output_dir / f"html_{current_index}"
-        else:
-            project_dir = args.output_dir / f"react_{current_index}"
-        
-        log_file = None
-        if args.log_file:
-            log_file = args.log_file.parent / f"{args.log_file.stem}_{current_index}.log"
-        
-        if not args.skip_generate:
-            success = step_generate_code(
+
+    # Clamp concurrency
+    concurrency = max(1, int(getattr(args, "concurrency", 1)))
+    use_parallel = bool(getattr(args, "parallel", False)) and len(indices) > 1 and concurrency > 1
+
+    if use_parallel:
+        print(f"Parallel mode enabled: workers={concurrency}, tasks={len(indices)}")
+        # Use processes to avoid shared os.environ mutation across tasks
+        with concurrent.futures.ProcessPoolExecutor(max_workers=concurrency) as ex:
+            futures = []
+            for pos, current_index in enumerate(indices):
+                futures.append(
+                    ex.submit(
+                        _process_one_index,
+                        current_index=current_index,
+                        position=pos,
+                        total=len(indices),
+                        query_file=args.query_file,
+                        model=args.model,
+                        max_tokens=args.max_tokens,
+                        html_mode=args.html,
+                        output_dir=args.output_dir,
+                        raw_web_dir=args.raw_web_dir,
+                        skip_generate=args.skip_generate,
+                        skip_compile=args.skip_compile,
+                        skip_eval=args.skip_eval,
+                        code_only=args.code_only,
+                        enable_code=args.enable_code,
+                        log_file_template=args.log_file,
+                        port_base=args.port,
+                    )
+                )
+
+            for fut in concurrent.futures.as_completed(futures):
+                current_index, result = fut.result()
+                if result:
+                    all_results.append(result)
+    else:
+        for pos, current_index in enumerate(indices):
+            _, result = _process_one_index(
+                current_index=current_index,
+                position=pos,
+                total=len(indices),
                 query_file=args.query_file,
-                index=current_index,
                 model=args.model,
                 max_tokens=args.max_tokens,
                 html_mode=args.html,
-                output_file=raw_output_file,
-                log_file=log_file
-            )
-            if not success:
-                print(f"✗ Skipping index {current_index} due to generation failure")
-                continue
-        elif not raw_output_file.exists():
-            print(f"✗ Raw output file not found: {raw_output_file}", file=sys.stderr)
-            continue
-        
-        if not args.skip_compile:
-            compiled_dir = step_compile(
-                input_file=raw_output_file,
-                output_dir=project_dir,
-                html_mode=args.html,
-                log_file=log_file
-            )
-            if not compiled_dir:
-                print(f"✗ Skipping index {current_index} due to compilation failure")
-                continue
-        elif not project_dir.exists():
-            print(f"✗ Project directory not found: {project_dir}", file=sys.stderr)
-            continue
-        
-        if not args.skip_eval:
-            rubric = None
-            try:
-                data = json.loads(args.query_file.read_text(encoding='utf-8'))
-                if isinstance(data, list) and len(data) > current_index:
-                    rubric = data[current_index].get("rubric", "")
-            except:
-                pass
-            
-            result = step_evaluate(
-                query_file=args.query_file,
-                index=current_index,
-                project_dir=project_dir,
-                output_file=raw_output_file,
-                html_mode=args.html,
+                output_dir=args.output_dir,
+                raw_web_dir=args.raw_web_dir,
+                skip_generate=args.skip_generate,
+                skip_compile=args.skip_compile,
+                skip_eval=args.skip_eval,
                 code_only=args.code_only,
                 enable_code=args.enable_code,
-                rubric=rubric,
-                log_file=log_file,
-                port=args.port
+                log_file_template=args.log_file,
+                port_base=args.port,
             )
-            
             if result:
-                result['index'] = current_index
                 all_results.append(result)
-        
-        print(f"\n✓ Index {current_index} completed")
     
     elapsed_time = time.time() - start_time
     print(f"\n{'='*60}")

@@ -44,11 +44,26 @@ class OpenAIProvider(LLMProviderBase):
             self.is_http_provider = True
             return self.http_provider
         else:
+            # Get timeout and max_retries from kwargs, ext dict, or environment variables
+            timeout = self.kwargs.get("timeout")
+            if timeout is None and "ext" in self.kwargs and isinstance(self.kwargs["ext"], dict):
+                timeout = self.kwargs["ext"].get("timeout")
+            if timeout is None:
+                # Support EVAL_* prefix for evaluation, fallback to LLM_*
+                timeout = int(os.getenv("EVAL_LLM_TIMEOUT", os.getenv("LLM_TIMEOUT", "180")))
+            
+            max_retries = self.kwargs.get("max_retries")
+            if max_retries is None and "ext" in self.kwargs and isinstance(self.kwargs["ext"], dict):
+                max_retries = self.kwargs["ext"].get("max_retries")
+            if max_retries is None:
+                # Support EVAL_* prefix for evaluation, fallback to LLM_*
+                max_retries = int(os.getenv("EVAL_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "0")))
+            
             return OpenAI(
                 api_key=api_key,
                 base_url=base_url,
-                timeout=self.kwargs.get("timeout", 180),
-                max_retries=self.kwargs.get("max_retries", 3)
+                timeout=timeout,
+                max_retries=max_retries
             )
 
     def _init_async_provider(self):

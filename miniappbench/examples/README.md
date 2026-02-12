@@ -62,6 +62,9 @@ python -m examples.pipeline --query-file data/query.json --index 0 --html
 # Batch evaluation (indices 0-5)
 python -m examples.pipeline --query-file data/query.json --batch "0-5"
 
+# Parallel batch processing (faster for multiple tasks)
+python -m examples.pipeline --query-file data/query.json --batch "0-5" --parallel --concurrency 3
+
 # Code-only evaluation (no URL needed)
 python -m examples.pipeline --query-file data/query.json --index 0 --code-only
 ```
@@ -120,6 +123,8 @@ The pipeline consists of three main steps:
 - `--code-only`: Evaluate based on code only (no URL needed)
 - `--model`: LLM model name (overrides GEN_LLM_MODEL_NAME)
 - `--max-tokens`: Maximum tokens for generation (default: 64000)
+- `--parallel`: Enable parallel processing for batch indices (uses multiple processes)
+- `--concurrency`: Max parallel workers when --parallel is enabled (default: 1)
 
 ### Step Control
 
@@ -169,6 +174,18 @@ python -m examples.pipeline \
 
 Processes queries at indices 0, 1, 2, 3, 4, 5.
 
+### Example 3b: Parallel Batch Processing
+
+```bash
+python -m examples.pipeline \
+    --query-file data/query.json \
+    --batch "0-5" \
+    --parallel \
+    --concurrency 3
+```
+
+Processes queries in parallel using 3 worker processes. This is much faster for batch processing but requires more system resources. Each task uses a different port (starting from `--port`) to avoid conflicts.
+
 ### Example 4: Skip Steps
 
 ```bash
@@ -186,6 +203,23 @@ python -m examples.pipeline \
     --skip-generate \
     --skip-compile
 ```
+
+### Example 5: Parallel vs Sequential Processing
+
+**Sequential (default):**
+```bash
+python -m examples.pipeline --query-file data/query.json --batch "0-10"
+```
+Processes tasks one by one. Slower but uses less resources and easier to debug.
+
+**Parallel:**
+```bash
+python -m examples.pipeline --query-file data/query.json --batch "0-10" --parallel --concurrency 4
+```
+Processes multiple tasks simultaneously using 4 worker processes. Much faster for batch processing, but:
+- Requires more CPU and memory
+- Each React project uses a different port (port_base + position) to avoid conflicts
+- Environment variables are isolated per process
 
 ## Output Structure
 

@@ -50,14 +50,29 @@ def _get_client():
     """
     LLM configuration for generation phase is read from environment variables
     (injected by quick_start, or user exports):
-      - LLM_BASE_URL
-      - LLM_API_KEY
+      - GEN_LLM_BASE_URL (or LLM_BASE_URL as fallback)
+      - GEN_LLM_API_KEY (or LLM_API_KEY as fallback)
+      - GEN_LLM_TIMEOUT (or LLM_TIMEOUT as fallback, default: 180 seconds)
+      - GEN_LLM_MAX_RETRIES (or LLM_MAX_RETRIES as fallback, default: 0 to disable SDK retries, use manual retry instead)
     """
-    base_url = os.getenv("LLM_BASE_URL", "https://your-llm-endpoint.example.com/v1")
-    api_key = os.getenv("LLM_API_KEY", None)
+    # Support GEN_* prefix for generation stage, fallback to LLM_*
+    base_url = os.getenv("GEN_LLM_BASE_URL", os.getenv("LLM_BASE_URL", "https://your-llm-endpoint.example.com/v1"))
+    api_key = os.getenv("GEN_LLM_API_KEY", os.getenv("LLM_API_KEY", None))
     if not api_key:
-        raise ValueError("Missing LLM_API_KEY (please set via environment variable or quick_start model config)")
-    return openai.OpenAI(base_url=base_url, api_key=api_key)
+        raise ValueError("Missing GEN_LLM_API_KEY or LLM_API_KEY (please set via environment variable or quick_start model config)")
+    
+    # Get timeout from environment variable, default to 180 seconds
+    timeout = int(os.getenv("GEN_LLM_TIMEOUT", os.getenv("LLM_TIMEOUT", "180")))
+    
+    # Get max_retries from environment variable, default to 0 (disable SDK retries, use manual retry instead)
+    max_retries = int(os.getenv("GEN_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "0")))
+    
+    return openai.OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=timeout,
+        max_retries=max_retries
+    )
 
 
 def _extract_usage(usage_obj, *names):
@@ -421,6 +436,76 @@ def generate_project(query: str, model: str = "claude-sonnet-4-20250514", max_to
                         f"   Retried {max_retries} times, still failed",
                         file=__import__("sys").stderr,
                     )
+            except openai.RateLimitError as api_error:
+                # Rate limit error, can retry with longer delay
+                last_error = api_error
+                error_msg = str(api_error)
+                error_type = type(api_error).__name__
+                
+                if attempt < max_retries - 1:
+                    # Rate limit errors need longer wait time
+                    wait_time = retry_delay * (retry_backoff ** attempt) * 2  # Double the wait time for rate limits
+                    print(
+                        f"⚠️  Rate limit error ({error_type}): {error_msg}",
+                        file=__import__("sys").stderr,
+                    )
+                    print(
+                        f"   Will retry after {wait_time} seconds ({attempt + 1}/{max_retries})...",
+                        file=__import__("sys").stderr,
+                    )
+                    time.sleep(wait_time)
+                else:
+                    print(
+                        f"✗  Rate limit error after {max_retries} retries ({error_type}): {error_msg}",
+                        file=__import__("sys").stderr,
+                    )
+            except openai.APIError as api_error:
+                # Generic API error, check if it's a retryable server error (5xx)
+                last_error = api_error
+                error_msg = str(api_error)
+                error_type = type(api_error).__name__
+                
+                # Check if it's a server error (5xx) that can be retried
+                is_retryable = False
+                status_code = None
+                if hasattr(api_error, 'status_code'):
+                    status_code = api_error.status_code
+                    # Retry on 5xx server errors
+                    if status_code and 500 <= status_code < 600:
+                        is_retryable = True
+                
+                if is_retryable and attempt < max_retries - 1:
+                    wait_time = retry_delay * (retry_backoff ** attempt)
+                    print(
+                        f"⚠️  Server error ({error_type}, status {status_code}): {error_msg}",
+                        file=__import__("sys").stderr,
+                    )
+                    print(
+                        f"   Will retry after {wait_time} seconds ({attempt + 1}/{max_retries})...",
+                        file=__import__("sys").stderr,
+                    )
+                    time.sleep(wait_time)
+                else:
+                    # Non-retryable error or last attempt
+                    print(f"API call error type: {error_type}", file=__import__('sys').stderr)
+                    print(f"API call error info: {error_msg}", file=__import__('sys').stderr)
+                    if status_code:
+                        print(f"HTTP status code: {status_code}", file=__import__('sys').stderr)
+                    
+                    # Try to get more error details
+                    if hasattr(api_error, 'response'):
+                        try:
+                            if hasattr(api_error.response, 'json'):
+                                error_detail = api_error.response.json()
+                                print(f"API error details: {error_detail}", file=__import__('sys').stderr)
+                            elif hasattr(api_error.response, 'text'):
+                                print(f"API response text: {api_error.response.text}", file=__import__('sys').stderr)
+                        except Exception as detail_error:
+                            print(f"Failed to parse error details: {detail_error}", file=__import__('sys').stderr)
+                    
+                    # If not retryable or last attempt, raise immediately
+                    if not is_retryable:
+                        raise
             except Exception as api_error:
                 # Other types of errors (e.g., auth error, parameter error), don't retry
                 error_msg = str(api_error)

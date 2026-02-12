@@ -46,6 +46,12 @@ cd miniappbench
 python -m examples.pipeline --query-file data/query.json --index 0
 ```
 
+For batch processing with parallel execution (faster for multiple tasks):
+
+```bash
+python -m examples.pipeline --query-file data/query.json --batch "0-5" --parallel --concurrency 3
+```
+
 ---
 
 ## 🛠 Methodology: MiniAppEval
