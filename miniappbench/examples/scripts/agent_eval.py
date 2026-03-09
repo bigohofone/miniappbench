@@ -367,7 +367,8 @@ Example:
     # Support EVAL_* prefix for evaluation stage, fallback to LLM_*
     # Get timeout and max_retries from environment variables
     timeout = int(os.getenv("EVAL_LLM_TIMEOUT", os.getenv("LLM_TIMEOUT", "180")))
-    max_retries = int(os.getenv("EVAL_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "0")))
+    # Default to 3 to match OpenAI SDK default behavior in aworld OpenAIProvider
+    max_retries = int(os.getenv("EVAL_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "3")))
     
     agent_config = AgentConfig(
         llm_provider="openai",

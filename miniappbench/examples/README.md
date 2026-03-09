@@ -54,19 +54,19 @@ export LLM_MODEL_NAME=gemini-3-pro-preview
 cd miniappbench
 
 # Single evaluation
-python -m examples.pipeline --query-file data/query.json --index 0
+python -m examples.pipeline --query-file data/query.json --index 1
 
 # HTML mode (instead of React)
-python -m examples.pipeline --query-file data/query.json --index 0 --html
+python -m examples.pipeline --query-file data/query.json --index 1 --html
 
-# Batch evaluation (indices 0-5)
-python -m examples.pipeline --query-file data/query.json --batch "0-5"
+# Batch evaluation (indices 1-5)
+python -m examples.pipeline --query-file data/query.json --batch "1-5"
 
 # Parallel batch processing (faster for multiple tasks)
-python -m examples.pipeline --query-file data/query.json --batch "0-5" --parallel --concurrency 3
+python -m examples.pipeline --query-file data/query.json --batch "1-5" --parallel --concurrency 3
 
 # Code-only evaluation (no URL needed)
-python -m examples.pipeline --query-file data/query.json --index 0 --code-only
+python -m examples.pipeline --query-file data/query.json --index 1 --code-only
 ```
 
 **Method 2: Using shell script (run from project root directory)**
@@ -75,7 +75,7 @@ The shell script automatically switches to the `miniappbench` directory, so you 
 
 ```bash
 # From project root directory (MiniAppBench/)
-bash miniappbench/examples/run_pipeline.sh --query-file data/query.json --index 0
+bash miniappbench/examples/run_pipeline.sh --query-file data/query.json --index 1
 ```
 
 **Note**: Paths like `data/query.json` are automatically resolved relative to the project root, regardless of which method you use.
@@ -147,12 +147,12 @@ The pipeline consists of three main steps:
 cd miniappbench
 python -m examples.pipeline \
     --query-file data/query.json \
-    --index 0
+    --index 1
 ```
 
 This will:
-1. Generate code for query at index 0
-2. Compile code to `examples/output/react_0/`
+1. Generate code for query at index 1
+2. Compile code to `examples/output/react_1/`
 3. Evaluate the project
 
 ### Example 2: HTML Mode
@@ -160,7 +160,7 @@ This will:
 ```bash
 python -m examples.pipeline \
     --query-file data/query.json \
-    --index 0 \
+    --index 1 \
     --html
 ```
 
@@ -169,17 +169,17 @@ python -m examples.pipeline \
 ```bash
 python -m examples.pipeline \
     --query-file data/query.json \
-    --batch "0-5"
+    --batch "1-5"
 ```
 
-Processes queries at indices 0, 1, 2, 3, 4, 5.
+Processes queries at indices 1, 2, 3, 4, 5.
 
 ### Example 3b: Parallel Batch Processing
 
 ```bash
 python -m examples.pipeline \
     --query-file data/query.json \
-    --batch "0-5" \
+    --batch "1-5" \
     --parallel \
     --concurrency 3
 ```
@@ -192,14 +192,14 @@ Processes queries in parallel using 3 worker processes. This is much faster for 
 # Only generate code
 python -m examples.pipeline \
     --query-file data/query.json \
-    --index 0 \
+    --index 1 \
     --skip-compile \
     --skip-eval
 
 # Only evaluate existing project
 python -m examples.pipeline \
     --query-file data/query.json \
-    --index 0 \
+    --index 1 \
     --skip-generate \
     --skip-compile
 ```
@@ -208,13 +208,13 @@ python -m examples.pipeline \
 
 **Sequential (default):**
 ```bash
-python -m examples.pipeline --query-file data/query.json --batch "0-10"
+python -m examples.pipeline --query-file data/query.json --batch "1-10"
 ```
 Processes tasks one by one. Slower but uses less resources and easier to debug.
 
 **Parallel:**
 ```bash
-python -m examples.pipeline --query-file data/query.json --batch "0-10" --parallel --concurrency 4
+python -m examples.pipeline --query-file data/query.json --batch "1-10" --parallel --concurrency 4
 ```
 Processes multiple tasks simultaneously using 4 worker processes. Much faster for batch processing, but:
 - Requires more CPU and memory

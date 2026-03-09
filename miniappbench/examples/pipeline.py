@@ -182,11 +182,12 @@ def step_generate_code(
         print(f"  Base URL: {gen_config['base_url']}")
         
         queries = read_queries_from_source(query_file)
-        if index < 0 or index >= len(queries):
-            print(f"Error: Index {index} out of range (0-{len(queries)-1})", file=sys.stderr)
+        # External index is 1-indexed; convert to internal 0-indexed
+        if index < 1 or index > len(queries):
+            print(f"Error: Index {index} out of range (1-{len(queries)})", file=sys.stderr)
             return False
         
-        query = queries[index]
+        query = queries[index - 1]
         print(f"Query: {query[:100]}..." if len(query) > 100 else f"Query: {query}")
         
         try:
@@ -329,12 +330,13 @@ def step_evaluate(
     
     try:
         queries = read_queries_from_source(query_file)
-        if isinstance(queries, list) and len(queries) > index:
-            user_query = queries[index]
+        # External index is 1-indexed; convert to internal 0-indexed when accessing lists
+        if isinstance(queries, list) and len(queries) >= index:
+            user_query = queries[index - 1]
         else:
             data = json.loads(query_file.read_text(encoding='utf-8'))
-            if isinstance(data, list) and len(data) > index:
-                item = data[index]
+            if isinstance(data, list) and len(data) >= index:
+                item = data[index - 1]
                 user_query = item.get("query", "")
                 if not rubric:
                     rubric = item.get("rubric", "")
@@ -523,7 +525,7 @@ def step_evaluate(
 
 
 def parse_batch_indices(batch_str: str, max_index: int) -> List[int]:
-    """Parse batch index string like '0-5' or '0,1,2' into list of indices."""
+    """Parse batch index string like '1-5' or '1,2,3' into list of 1-indexed indices."""
     indices = set()
     for part in batch_str.split(','):
         part = part.strip()
@@ -535,7 +537,8 @@ def parse_batch_indices(batch_str: str, max_index: int) -> List[int]:
             indices.update(range(start_idx, end_idx + 1))
         else:
             indices.add(int(part.strip()))
-    return sorted([i for i in indices if 0 <= i <= max_index])
+    # Keep only valid external indices in [1, max_index]
+    return sorted([i for i in indices if 1 <= i <= max_index])
 
 
 def _process_one_index(
@@ -617,8 +620,9 @@ def _process_one_index(
         rubric = None
         try:
             data = json.loads(query_file.read_text(encoding="utf-8"))
-            if isinstance(data, list) and len(data) > current_index:
-                rubric = data[current_index].get("rubric", "")
+            # External index is 1-indexed; convert to internal 0-indexed when accessing JSON list
+            if isinstance(data, list) and len(data) >= current_index:
+                rubric = data[current_index - 1].get("rubric", "")
         except Exception:
             pass
 
@@ -650,24 +654,24 @@ def main():
         description='Complete pipeline: Generate -> Compile -> Evaluate',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
-Examples:
+Examples (indices are 1-indexed):
   # Single evaluation
-  python -m examples.pipeline --query-file data/query.json --index 0
+  python -m examples.pipeline --query-file data/query.json --index 1
 
   # HTML mode
-  python -m examples.pipeline --query-file data/query.json --index 0 --html
+  python -m examples.pipeline --query-file data/query.json --index 1 --html
 
   # Batch evaluation
-  python -m examples.pipeline --query-file data/query.json --batch "0-5"
+  python -m examples.pipeline --query-file data/query.json --batch "1-5"
 
   # Code-only evaluation
-  python -m examples.pipeline --query-file data/query.json --index 0 --code-only
+  python -m examples.pipeline --query-file data/query.json --index 1 --code-only
 
   # Skip evaluation
-  python -m examples.pipeline --query-file data/query.json --index 0 --skip-eval
+  python -m examples.pipeline --query-file data/query.json --index 1 --skip-eval
 
   # Parallel batch processing
-  python -m examples.pipeline --query-file data/query.json --batch "0-5" --parallel --concurrency 5
+  python -m examples.pipeline --query-file data/query.json --batch "1-5" --parallel --concurrency 5
         """
     )
     
@@ -681,12 +685,12 @@ Examples:
     parser.add_argument(
         '--index',
         type=int,
-        help='Query index (0-indexed, mutually exclusive with --batch)'
+        help='Query index (1-indexed, mutually exclusive with --batch)'
     )
     parser.add_argument(
         '--batch',
         type=str,
-        help='Batch indices (e.g., "0-5" or "0,1,2,3")'
+        help='Batch indices (1-indexed, e.g., "1-5" or "1,2,3,4")'
     )
     parser.add_argument(
         '--model',
@@ -784,9 +788,10 @@ Examples:
     
     if args.batch:
         queries = read_queries_from_source(args.query_file)
-        max_index = len(queries) - 1
+        # For external usage, indices are 1-indexed
+        max_index = len(queries)
         indices = parse_batch_indices(args.batch, max_index)
-        print(f"Batch mode: processing {len(indices)} queries: {indices}")
+        print(f"Batch mode: processing {len(indices)} queries (1-indexed): {indices}")
     elif args.index is not None:
         indices = [args.index]
     else:

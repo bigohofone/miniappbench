@@ -3,7 +3,7 @@ Read requirements from Query file (supports CSV or JSON with rubric), combine wi
 system prompt to form complete prompt, call API to generate React + TypeScript +
 Vite project code, and save to txt file.
 
-CSV file format: One query per line, select specific line via --index parameter (0-indexed)
+CSV file format: One query per line, select specific line via --index parameter (1-indexed)
 JSON file format: Top-level array, each object contains "query" field (optional rubric and other fields)
 """
 
@@ -21,13 +21,13 @@ import os
 # CSV file path (default) - relative to project root
 DEFAULT_CSV_FILE = Path("../../data/query.json")
 
-# Default query index (0-indexed, single index mode)
-DEFAULT_INDEX = 0
+# Default query index (1-indexed, single index mode)
+DEFAULT_INDEX = 1
 
-# Default range (range mode: [start_index, end_index], inclusive)
-# Example [0, 2] means process indices 0, 1, 2
+# Default range (range mode: [start_index, end_index], inclusive, 1-indexed)
+# Example [1, 3] means process indices 1, 2, 3
 # If set to None, use single index mode
-DEFAULT_RANGE = [0, 0]  # Set to None to use single index mode
+DEFAULT_RANGE = [1, 1]  # Set to None to use single index mode
 
 # Default output file path (None means use auto-generated filename)
 DEFAULT_OUTPUT = None
@@ -315,19 +315,23 @@ def read_queries_from_source(query_file: Path) -> list[str]:
 
 def get_query(query_file: Path, index: int) -> tuple[str, int]:
     """
-    Read query at specified index from file, supports CSV / JSON
+    Read query at specified index from file, supports CSV / JSON.
+    The external index is 1-indexed (first query is index 1).
     
     Returns:
-        tuple: (query content, actual index used)
+        tuple: (query content, actual external index used)
     """
     queries = read_queries_from_source(query_file)
     if not queries:
         raise ValueError(f"No valid query in file: {query_file}")
     
-    if index < 0 or index >= len(queries):
-        raise ValueError(f"Index {index} out of range, file has {len(queries)} queries (index range: 0-{len(queries)-1})")
+    if index < 1 or index > len(queries):
+        raise ValueError(
+            f"Index {index} out of range, file has {len(queries)} queries (index range: 1-{len(queries)})"
+        )
     
-    return queries[index], index
+    internal_index = index - 1
+    return queries[internal_index], index
 
 
 def generate_project(query: str, model: str = "claude-sonnet-4-20250514", max_tokens: int | None = None, html_mode: bool = False) -> str:
@@ -643,15 +647,15 @@ def main():
         description='Read query from Query file (CSV/JSON), generate React + TypeScript + Vite project code',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
-Usage examples:
+Usage examples (indices are 1-indexed):
   # List all available query indices
   python -m examples.scripts.generate_project -q ../../data/query.json --list
   
-  # Process single index (row 0)
-  python -m examples.scripts.generate_project -q ../../data/query.json --index 0
+  # Process single index (row 1)
+  python -m examples.scripts.generate_project -q ../../data/query.json --index 1
   
-  # Process range (indices 0-2, i.e., process 0,1,2)
-  python -m examples.scripts.generate_project -q ../../data/query.json --range 0-2
+  # Process range (indices 1-3, i.e., process 1,2,3)
+  python -m examples.scripts.generate_project -q ../../data/query.json --range 1-3
   
   # Process single index, specify output file
   python -m examples.scripts.generate_project -q ../../data/query.json --index 5 -o output_5.txt
@@ -667,13 +671,13 @@ Usage examples:
         '-i', '--index',
         type=int,
         default=None,
-        help=f'Selected row index (0-indexed, default: {DEFAULT_INDEX}, mutually exclusive with --range)'
+        help=f'Selected row index (1-indexed, default: {DEFAULT_INDEX}, mutually exclusive with --range)'
     )
     parser.add_argument(
         '-r', '--range',
         type=str,
         default=None,
-        help='Specify range, format: start-end (e.g., 0-2 means process indices 0,1,2, mutually exclusive with --index)'
+        help='Specify range, format: start-end (1-indexed, inclusive; e.g., 1-3 means process indices 1,2,3; mutually exclusive with --index)'
     )
     parser.add_argument(
         '-o', '--output',
@@ -726,22 +730,22 @@ Usage examples:
     # List all queries
     if list_mode:
         queries = read_queries_from_source(csv_file)
-        print(f"File contains {len(queries)} queries:\n")
-        for i, q in enumerate(queries):
+        print(f"File contains {len(queries)} queries (1-indexed):\n")
+        for i, q in enumerate(queries, start=1):
             preview = q[:80] + "..." if len(q) > 80 else q
             print(f"  [{i}] {preview}")
         return
     
-    # Parse range or index
+    # Parse range or index (both 1-indexed)
     if args.range:
-        # Range mode
+        # Range mode (1-indexed, inclusive)
         try:
             start, end = map(int, args.range.split('-'))
             if start > end:
                 raise ValueError("Start index cannot be greater than end index")
             indices = list(range(start, end + 1))
         except ValueError as e:
-            print(f"Error: Invalid range format '{args.range}', should be 'start-end' (e.g., 0-2)", file=__import__('sys').stderr)
+            print(f"Error: Invalid range format '{args.range}', should be 'start-end' (e.g., 1-3)", file=__import__('sys').stderr)
             __import__('sys').exit(1)
     elif args.index is not None:
         # Single index mode (command line specified)
@@ -761,11 +765,15 @@ Usage examples:
         print(f"Error: {e}", file=__import__('sys').stderr)
         __import__('sys').exit(1)
     
-    # Validate index range
-    max_index = len(all_queries) - 1
-    invalid_indices = [i for i in indices if i < 0 or i > max_index]
+    # Validate index range (1-indexed)
+    max_index = len(all_queries)
+    invalid_indices = [i for i in indices if i < 1 or i > max_index]
     if invalid_indices:
-        print(f"Error: Indices {invalid_indices} out of range, file has {len(all_queries)} queries (index range: 0-{max_index})", file=__import__('sys').stderr)
+        print(
+            f"Error: Indices {invalid_indices} out of range, file has {len(all_queries)} queries "
+            f"(index range: 1-{max_index})",
+            file=__import__('sys').stderr,
+        )
         __import__('sys').exit(1)
     
     # Batch processing
@@ -779,7 +787,8 @@ Usage examples:
         print(f"{'='*60}")
         
         try:
-            query = all_queries[query_index]
+            # External index is 1-based, convert to internal 0-based
+            query = all_queries[query_index - 1]
             
             # Generate project code
             html_mode = getattr(args, 'html', False)

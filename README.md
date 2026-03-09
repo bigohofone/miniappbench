@@ -43,13 +43,13 @@ To evaluate a task from the benchmark:
 
 ```bash
 cd miniappbench
-python -m examples.pipeline --query-file data/query.json --index 0
+python -m examples.pipeline --query-file data/query.json --index 1
 ```
 
 For batch processing with parallel execution (faster for multiple tasks):
 
 ```bash
-python -m examples.pipeline --query-file data/query.json --batch "0-5" --parallel --concurrency 3
+python -m examples.pipeline --query-file data/query.json --batch "1-5" --parallel --concurrency 3
 ```
 
 ---

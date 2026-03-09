@@ -57,7 +57,8 @@ class OpenAIProvider(LLMProviderBase):
                 max_retries = self.kwargs["ext"].get("max_retries")
             if max_retries is None:
                 # Support EVAL_* prefix for evaluation, fallback to LLM_*
-                max_retries = int(os.getenv("EVAL_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "0")))
+                # Default to 3 to preserve historical behavior
+                max_retries = int(os.getenv("EVAL_LLM_MAX_RETRIES", os.getenv("LLM_MAX_RETRIES", "3")))
             
             return OpenAI(
                 api_key=api_key,
