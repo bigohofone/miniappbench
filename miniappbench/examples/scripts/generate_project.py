@@ -19,7 +19,7 @@ import os
 # You can modify default parameters here and run the script without arguments
 
 # CSV file path (default) - relative to project root
-DEFAULT_CSV_FILE = Path("../../data/query.json")
+DEFAULT_CSV_FILE = Path("../../data/query_validation_100.json")
 
 # Default query index (1-indexed, single index mode)
 DEFAULT_INDEX = 1
@@ -649,16 +649,16 @@ def main():
         epilog="""
 Usage examples (indices are 1-indexed):
   # List all available query indices
-  python -m examples.scripts.generate_project -q ../../data/query.json --list
+  python -m examples.scripts.generate_project -q ../../data/query_validation_100.json --list
   
   # Process single index (row 1)
-  python -m examples.scripts.generate_project -q ../../data/query.json --index 1
+  python -m examples.scripts.generate_project -q ../../data/query_validation_100.json --index 1
   
   # Process range (indices 1-3, i.e., process 1,2,3)
-  python -m examples.scripts.generate_project -q ../../data/query.json --range 1-3
+  python -m examples.scripts.generate_project -q ../../data/query_validation_100.json --range 1-3
   
   # Process single index, specify output file
-  python -m examples.scripts.generate_project -q ../../data/query.json --index 5 -o output_5.txt
+  python -m examples.scripts.generate_project -q ../../data/query_validation_100.json --index 5 -o output_5.txt
         """
     )
     parser.add_argument(

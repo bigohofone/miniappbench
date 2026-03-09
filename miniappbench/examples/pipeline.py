@@ -656,22 +656,22 @@ def main():
         epilog="""
 Examples (indices are 1-indexed):
   # Single evaluation
-  python -m examples.pipeline --query-file data/query.json --index 1
+  python -m examples.pipeline --query-file data/query_validation_100.json --index 1
 
   # HTML mode
-  python -m examples.pipeline --query-file data/query.json --index 1 --html
+  python -m examples.pipeline --query-file data/query_validation_100.json --index 1 --html
 
   # Batch evaluation
-  python -m examples.pipeline --query-file data/query.json --batch "1-5"
+  python -m examples.pipeline --query-file data/query_validation_100.json --batch "1-5"
 
   # Code-only evaluation
-  python -m examples.pipeline --query-file data/query.json --index 1 --code-only
+  python -m examples.pipeline --query-file data/query_validation_100.json --index 1 --code-only
 
   # Skip evaluation
-  python -m examples.pipeline --query-file data/query.json --index 1 --skip-eval
+  python -m examples.pipeline --query-file data/query_validation_100.json --index 1 --skip-eval
 
   # Parallel batch processing
-  python -m examples.pipeline --query-file data/query.json --batch "1-5" --parallel --concurrency 5
+  python -m examples.pipeline --query-file data/query_validation_100.json --batch "1-5" --parallel --concurrency 5
         """
     )
     

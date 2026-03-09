@@ -25,7 +25,7 @@ MiniAppEval leverages [Playwright](https://playwright.dev/) for browser automati
 
 ```bash
 # Clone the repository
-git clone https://anonymous.4open.science/r/MiniAppBench
+git clone https://github.com/MiniAppBench/miniappbench.git
 cd MiniAppBench
 
 # Install dependencies
@@ -36,20 +36,27 @@ playwright install chromium
 ```
 
 ### 2. Prepare the Dataset
-The benchmark tasks are located in `data/tasks.json`. Each task includes a user query and specific principles for interaction.
+
+**Validation Set (for local development and testing):**
+This repository includes the full validation set with evaluation references in `data/query_validation_100.json`. Use this to test and optimize your models locally.
+
+**Test Set (for leaderboard submission):**
+The complete dataset (500 tasks) is available on [HuggingFace](https://huggingface.co/datasets/MiniAppBench/Dataset). The test set queries are publicly available, but the evaluation references are **withheld** to prevent overfitting.
+
+To submit your results on the test set and appear on the official leaderboard, follow the submission guidelines at: [MiniAppBench Leaderboard](https://huggingface.co/spaces/MiniAppBench/Leaderboard)
 
 ### 3. Run Evaluation
 To evaluate a task from the benchmark:
 
 ```bash
 cd miniappbench
-python -m examples.pipeline --query-file data/query.json --index 1
+python -m examples.pipeline --query-file data/query_validation_100.json --index 1
 ```
 
 For batch processing with parallel execution (faster for multiple tasks):
 
 ```bash
-python -m examples.pipeline --query-file data/query.json --batch "1-5" --parallel --concurrency 3
+python -m examples.pipeline --query-file data/query_validation_100.json --batch "1-5" --parallel --concurrency 3
 ```
 
 ---
@@ -94,7 +101,7 @@ Our experiments on state-of-the-art LLMs (including GPT 5.2, Claude 4.5, Gemini 
 ```text
 MiniAppBench/
 ├── data/                           # 500 tasks and metadata
-│   └── query.json                 # Benchmark queries with levels and references
+│   └── query_validation_100.json   # Benchmark queries with levels and references(validation set)
 ├── miniappbench/                   # MiniAppEval core logic
 │   ├── aworld/                     # Agent framework and evaluation engine
 │   └── examples/                   # Pipeline scripts and utilities
@@ -116,8 +123,4 @@ MiniAppBench/
 
 ---
 
-## 🔒 Anonymous Statement
-This repository is part of an anonymous submission to **ICML 2026**. To maintain the double-blind review process, all identifying information has been removed.
-
----
 **MiniAppBench** — *Advancing the Frontier of Interactive Human-AI Collaboration.*
